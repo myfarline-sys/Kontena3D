@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual V5.4) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V5.5) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -132,12 +132,8 @@
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="text-[10px] text-slate-400">Zon / Fold Masuk</label>
-                <select id="manZone" class="w-full h-8 mt-0.5 px-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]">
-                  <option value="back" selected>Belakang (Fold 1)</option>
-                  <option value="mid">Tengah (Fold 2)</option>
-                  <option value="door">Pintu (Fold 3)</option>
-                </select>
+                <label class="text-[10px] text-slate-400">Fold Masuk (Mula Blkg)</label>
+                <select id="manZone" class="w-full h-8 mt-0.5 px-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]"></select>
               </div>
               <div>
                 <label class="text-[10px] text-slate-400">Warna</label>
@@ -183,12 +179,13 @@
             </div>
             <span id="badge2DDim" class="text-[10px] font-mono text-slate-300">2.35 × 2.69m</span>
           </div>
-          <div class="grid grid-cols-4 gap-1 text-[10px] font-semibold">
-            <button data-zone="back" class="zone-btn py-1 rounded bg-sky-600 text-white transition">F1 Blkg</button>
-            <button data-zone="mid" class="zone-btn py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition">F2 Tgh</button>
-            <button data-zone="door" class="zone-btn py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition">F3 Pintu</button>
-            <button data-zone="all" class="zone-btn py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition">Semua</button>
+          <div class="flex items-center gap-1.5 text-[10px]">
+            <label for="inpFoldCount" class="text-slate-400 shrink-0 font-medium">Bil. Fold:</label>
+            <input id="inpFoldCount" type="number" step="0.1" min="1" max="12" value="3" class="w-14 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300 font-mono font-bold text-center" />
+            <button id="btnAutoFold" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold shrink-0" title="Kira fold automatik ikut panjang item semasa">Auto</button>
+            <span id="lblFoldLen" class="text-[9px] text-slate-400 font-mono truncate ml-auto">4.01m/f</span>
           </div>
+          <div id="foldTabsContainer" class="flex flex-wrap gap-1 text-[10px] font-semibold"></div>
         </div>
         <div class="flex-1 relative flex items-center justify-center p-2 overflow-hidden">
           <canvas id="canvas2D" class="w-full h-full cursor-crosshair"></canvas>
@@ -316,7 +313,8 @@
       forkliftHeight: 2.45,
       wallMode: 1, // 0 hidden, 1 transparent, 2 thicker
       overlapAlertEnabled: true,
-      activeZone: 'back', // 'all' | 'back' | 'mid' | 'door'
+      foldCount: 3,
+      activeFold: 1, // 'all' | 1..Math.ceil(foldCount)
       manualType: 'roll',
       selectedId: null,
       nextId: 1,
@@ -396,31 +394,42 @@
 
     function getCont() { return CONTAINERS[state.ctype]; }
 
-    function getZoneOfZ(z) {
-      const L = getCont().L;
-      const rel = z + L / 2;
-      if (rel <= L / 3 + 0.02) return 'back';
-      if (rel <= (2 * L) / 3 + 0.02) return 'mid';
-      return 'door';
+    function getFoldCountInt() {
+      return Math.max(1, Math.ceil(Math.max(1, state.foldCount)));
     }
 
-    function getZoneLabel(zKey) {
-      if (zKey === 'back') return 'F1 Belakang';
-      if (zKey === 'mid') return 'F2 Tengah';
-      if (zKey === 'door') return 'F3 Pintu';
-      return 'Semua Zon';
+    function getFoldLen() {
+      return getCont().L / Math.max(1, state.foldCount);
+    }
+
+    function getFoldOfZ(z) {
+      const L = getCont().L;
+      const fLen = getFoldLen();
+      const rel = Math.max(0, z + L / 2);
+      const idx = Math.floor(rel / fLen) + 1;
+      return Math.max(1, Math.min(getFoldCountInt(), idx));
+    }
+
+    function getFoldLabel(fKey) {
+      if (fKey === 'all') return 'Semua Fold';
+      const n = getFoldCountInt();
+      if (fKey === 1) return 'F1 Belakang';
+      if (fKey === n && n > 1) return `F${fKey} Pintu`;
+      return `F${fKey}`;
     }
 
     function getZoneItems() {
-      if (state.activeZone === 'all') return state.items;
-      return state.items.filter(it => getZoneOfZ(it.z) === state.activeZone);
+      if (state.activeFold === 'all') return state.items;
+      return state.items.filter(it => getFoldOfZ(it.z) === Number(state.activeFold));
     }
 
-    function getInsertZForZone(zone, itemLen) {
+    function getInsertZForFold(foldNum, itemLen) {
       const L = getCont().L;
-      if (zone === 'back') return Math.min(L / 2 - itemLen / 2, -L / 2 + itemLen / 2 + 0.02);
-      if (zone === 'mid') return 0;
-      return Math.max(-L / 2 + itemLen / 2, L / 2 - itemLen / 2 - 0.02);
+      const fLen = getFoldLen();
+      const idx = Math.max(1, Math.min(getFoldCountInt(), Number(foldNum) || 1));
+      const startZ = -L / 2 + (idx - 1) * fLen;
+      const idealZ = startZ + itemLen / 2 + 0.01;
+      return Math.max(-L / 2 + itemLen / 2, Math.min(L / 2 - itemLen / 2, idealZ));
     }
 
     function buildContainer() {
@@ -471,17 +480,20 @@
       doorLine.position.set(0, H / 2, L / 2);
       containerGroup.add(doorLine);
 
-      // 3-Fold zone divider lines on floor
-      const z1 = -L / 2 + L / 3;
-      const z2 = -L / 2 + (2 * L) / 3;
-      [z1, z2].forEach(zv => {
+      // Dynamic Fold divider lines on floor (supports decimals e.g. 4.8 fold)
+      const fc = Math.max(1, state.foldCount);
+      const foldLen = L / fc;
+      const fullDivs = Math.ceil(fc) - 1;
+      for (let i = 1; i <= fullDivs; i++) {
+        const zv = -L / 2 + i * foldLen;
+        if (zv >= L / 2 - 0.02) continue;
         const pts = [new THREE.Vector3(-W / 2, 0.015, zv), new THREE.Vector3(W / 2, 0.015, zv)];
         const line = new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(pts),
-          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 })
+          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
         );
         containerGroup.add(line);
-      });
+      }
 
       // Forklift blade height laser plane
       const planeMat = new THREE.MeshBasicMaterial({
@@ -847,6 +859,7 @@
             : 'ctype-btn py-1.5 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium';
         });
         buildContainer();
+        updateFoldUI();
         renderItems();
       });
     });
@@ -923,8 +936,8 @@
       const color = document.getElementById('manColor').value;
 
       const cont = getCont();
-      const targetZone = document.getElementById('manZone').value || 'back';
-      const targetZ = getInsertZForZone(targetZone, L);
+      const targetFold = Number(document.getElementById('manZone').value) || 1;
+      const targetZ = getInsertZForFold(targetFold, L);
       for (let i = 0; i < qty; i++) {
         const effH = state.manualType === 'roll' ? dia : H;
         const item = {
@@ -945,9 +958,9 @@
         state.items.push(item);
         state.selectedId = item.id;
       }
-      // Switch 2D panel to the inserted zone so user immediately sees it
-      if (state.activeZone !== 'all' && state.activeZone !== targetZone) {
-        setActiveZone(targetZone);
+      // Switch 2D panel to the inserted fold so user immediately sees it
+      if (state.activeFold !== 'all' && Number(state.activeFold) !== targetFold) {
+        setActiveFold(targetFold);
       } else {
         renderItems();
       }
@@ -1070,19 +1083,80 @@
     });
 
 
-    function setActiveZone(zKey) {
-      state.activeZone = zKey;
-      document.querySelectorAll('.zone-btn').forEach(b => {
-        const active = b.dataset.zone === zKey;
-        b.className = active
-          ? 'zone-btn py-1 rounded bg-sky-600 text-white transition'
-          : 'zone-btn py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition';
-      });
+    function updateFoldUI() {
+      const fCount = Math.max(1, Number(state.foldCount) || 1);
+      const n = getFoldCountInt();
+      const fLen = getFoldLen();
+      const rem = fCount - Math.floor(fCount);
+      document.getElementById('inpFoldCount').value = Number(fCount.toFixed(2));
+      document.getElementById('lblFoldLen').textContent = `${fLen.toFixed(2)}m/f`;
+
+      // Clamp activeFold if needed
+      if (state.activeFold !== 'all' && Number(state.activeFold) > n) {
+        state.activeFold = n;
+      }
+
+      // Build 2D tabs
+      const tabs = document.getElementById('foldTabsContainer');
+      tabs.innerHTML = '';
+      for (let i = 1; i <= n; i++) {
+        const btn = document.createElement('button');
+        const active = state.activeFold !== 'all' && Number(state.activeFold) === i;
+        const isPartial = (i === n && rem > 0.01);
+        btn.textContent = isPartial ? `F${i} (${rem.toFixed(1)})` : `F${i}`;
+        btn.title = getFoldLabel(i);
+        btn.className = active
+          ? 'px-2 py-1 rounded bg-sky-600 text-white transition'
+          : 'px-2 py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition';
+        btn.addEventListener('click', () => setActiveFold(i));
+        tabs.appendChild(btn);
+      }
+      const allBtn = document.createElement('button');
+      allBtn.textContent = 'Semua';
+      allBtn.className = state.activeFold === 'all'
+        ? 'px-2 py-1 rounded bg-amber-600 text-white transition ml-auto'
+        : 'px-2 py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition ml-auto';
+      allBtn.addEventListener('click', () => setActiveFold('all'));
+      tabs.appendChild(allBtn);
+
+      // Build manZone dropdown
+      const sel = document.getElementById('manZone');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      for (let i = 1; i <= n; i++) {
+        const opt = document.createElement('option');
+        opt.value = i;
+        const isPartial = (i === n && rem > 0.01);
+        opt.textContent = isPartial
+          ? `Fold ${i} (Baki ${rem.toFixed(1)}f)`
+          : (i === 1 ? 'Fold 1 (Belakang)' : (i === n && n > 1 ? `Fold ${i} (Pintu)` : `Fold ${i}`));
+        sel.appendChild(opt);
+      }
+      if (prev && Number(prev) >= 1 && Number(prev) <= n) sel.value = prev;
+      else sel.value = '1';
+    }
+
+    function setActiveFold(fKey) {
+      state.activeFold = fKey;
+      updateFoldUI();
       renderItems();
     }
 
-    document.querySelectorAll('.zone-btn').forEach(b => {
-      b.addEventListener('click', () => setActiveZone(b.dataset.zone));
+    document.getElementById('inpFoldCount').addEventListener('change', (e) => {
+      const val = Math.max(1, Math.min(12, Number(e.target.value) || 1));
+      state.foldCount = val;
+      updateFoldUI();
+      buildContainer();
+      renderItems();
+    });
+
+    document.getElementById('btnAutoFold').addEventListener('click', () => {
+      const itemLen = Math.max(0.2, Number(document.getElementById('manLen').value) || 1);
+      const calc = getCont().L / itemLen;
+      state.foldCount = Math.max(1, Math.min(12, Number(calc.toFixed(1))));
+      updateFoldUI();
+      buildContainer();
+      renderItems();
     });
 
     // ================= 2D FRONT VIEW (LIVE SYNC WITH 3D) =================
@@ -1262,7 +1336,7 @@
       ctx2D.fillStyle = '#64748b';
       ctx2D.font = '10px ui-sans-serif, sans-serif';
       ctx2D.textAlign = 'center';
-      ctx2D.fillText(`Lantai · ${getZoneLabel(state.activeZone)} (${zoneItems.length} item)`, ox + drawW / 2, oy + drawH + 15);
+      ctx2D.fillText(`Lantai · ${getFoldLabel(state.activeFold)} (${zoneItems.length} item)`, ox + drawW / 2, oy + drawH + 15);
     }
 
     function get2DPointer(e) {
@@ -1367,6 +1441,7 @@
 
     // INIT
     buildContainer();
+    updateFoldUI();
     setCameraView('iso');
     renderItems();
     animate();
