@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual V5.1) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V5.2) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -38,7 +38,7 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <span class="px-2.5 py-1 rounded-md bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">Mod Manual</span>
+      <button id="btnToggle2D" class="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">Paparan 2D: ON</button>
       <button id="btnToggleWalls" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition">Dinding: Lutsinar</button>
     </div>
   </header>
@@ -155,9 +155,30 @@
       </div>
     </aside>
 
-    <!-- CENTER 3D VIEWPORT -->
-    <main class="flex-1 relative min-w-0 bg-slate-950">
-      <div id="viewport" class="absolute inset-0"></div>
+    <!-- CENTER VIEWPORT (3D + 2D FRONT CROSS-SECTION) -->
+    <main class="flex-1 relative min-w-0 bg-slate-950 flex">
+      <!-- 3D VIEW -->
+      <div class="flex-1 relative min-w-0 h-full">
+        <div id="viewport" class="absolute inset-0"></div>
+      </div>
+
+      <!-- 2D FRONT / CROSS-SECTION VIEW (LIVE SYNC) -->
+      <div id="panel2D" class="w-80 shrink-0 h-full border-l border-slate-800 bg-slate-950/95 flex flex-col">
+        <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Keratan 2D Hadapan (X-Y)</div>
+            <div class="text-[9px] text-slate-400">Seret item / garisan merah untuk ubah 3D</div>
+          </div>
+          <span id="badge2DDim" class="text-[10px] font-mono text-slate-300">2.35 × 2.69m</span>
+        </div>
+        <div class="flex-1 relative flex items-center justify-center p-2 overflow-hidden">
+          <canvas id="canvas2D" class="w-full h-full cursor-crosshair"></canvas>
+        </div>
+        <div class="px-3 py-1.5 border-t border-slate-800 text-[10px] text-slate-400 flex items-center justify-between bg-slate-900/50">
+          <span>Had Forklif: <strong id="lbl2DForklift" class="text-red-400 font-mono">2.45m</strong></span>
+          <span id="lbl2DHint" class="text-emerald-400">Live Sync 3D</span>
+        </div>
+      </div>
 
       <!-- Top Camera Bar -->
       <div class="absolute top-3 left-3 flex items-center gap-1.5 bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg p-1 text-xs">
@@ -170,7 +191,7 @@
       </div>
 
       <!-- KPI Overlay -->
-      <div class="absolute top-3 right-3 flex items-center gap-2 text-xs">
+      <div id="kpiOverlay" class="absolute top-3 right-[21rem] flex items-center gap-2 text-xs transition-all">
         <div class="bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg px-3 py-1.5">
           <div class="text-[10px] text-slate-400">Item Masuk</div>
           <div id="kpiCount" class="font-bold font-mono text-sky-400">0</div>
@@ -568,6 +589,7 @@
 
       renderPlacedList();
       renderSelectedInspector();
+      if (typeof render2D === 'function') render2D();
     }
 
     function renderPlacedList() {
@@ -951,7 +973,269 @@
       camera.aspect = viewport.clientWidth / viewport.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+      if (typeof render2D === 'function') render2D();
     });
+
+
+    // ================= 2D FRONT VIEW (LIVE SYNC WITH 3D) =================
+    const panel2D = document.getElementById('panel2D');
+    const canvas2D = document.getElementById('canvas2D');
+    const ctx2D = canvas2D.getContext('2d');
+    let show2D = true;
+    let layout2D = { ox: 0, oy: 0, scale: 1, w: 0, h: 0 };
+    let drag2DItem = null;
+    let drag2DForklift = false;
+    let drag2DOffset = { x: 0, y: 0 };
+
+    document.getElementById('btnToggle2D').addEventListener('click', () => {
+      show2D = !show2D;
+      panel2D.classList.toggle('hidden', !show2D);
+      const btn = document.getElementById('btnToggle2D');
+      btn.textContent = show2D ? 'Paparan 2D: ON' : 'Paparan 2D: OFF';
+      btn.className = show2D
+        ? 'px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition'
+        : 'px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold transition';
+      document.getElementById('kpiOverlay').classList.toggle('right-[21rem]', show2D);
+      document.getElementById('kpiOverlay').classList.toggle('right-3', !show2D);
+      // Resize 3D renderer
+      setTimeout(() => {
+        camera.aspect = viewport.clientWidth / viewport.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+        render2D();
+      }, 20);
+    });
+
+    function resizeCanvas2D() {
+      if (!show2D) return;
+      const rect = canvas2D.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const cw = Math.max(100, Math.floor(rect.width - 16));
+      const ch = Math.max(100, Math.floor(rect.height - 16));
+      canvas2D.width = cw * dpr;
+      canvas2D.height = ch * dpr;
+      canvas2D.style.width = cw + 'px';
+      canvas2D.style.height = ch + 'px';
+      ctx2D.setTransform(dpr, 0, 0, dpr, 0, 0);
+      layout2D.cw = cw;
+      layout2D.ch = ch;
+    }
+
+    function render2D() {
+      if (!show2D) return;
+      resizeCanvas2D();
+      const { W, H } = getCont();
+      document.getElementById('badge2DDim').textContent = `${W.toFixed(2)} × ${H.toFixed(2)}m`;
+      document.getElementById('lbl2DForklift').textContent = `${state.forkliftHeight.toFixed(2)}m`;
+
+      const cw = layout2D.cw;
+      const ch = layout2D.ch;
+      ctx2D.clearRect(0, 0, cw, ch);
+
+      const padLeft = 42, padRight = 18, padTop = 30, padBottom = 26;
+      const availW = Math.max(50, cw - padLeft - padRight);
+      const availH = Math.max(50, ch - padTop - padBottom);
+      const scale = Math.min(availW / W, availH / H);
+
+      const drawW = W * scale;
+      const drawH = H * scale;
+      const ox = padLeft + (availW - drawW) / 2;
+      const oy = padTop + (availH - drawH) / 2;
+      layout2D = { ...layout2D, ox, oy, scale, w: drawW, h: drawH };
+
+      const toX = (x) => ox + (x + W / 2) * scale;
+      const toY = (y) => oy + drawH - y * scale;
+
+      // Container background
+      ctx2D.fillStyle = '#0f172a';
+      ctx2D.fillRect(ox, oy, drawW, drawH);
+
+      // Subtle grid
+      ctx2D.strokeStyle = 'rgba(148,163,184,0.10)';
+      ctx2D.lineWidth = 1;
+      for (let gx = -Math.floor(W / 2 * 2) / 2; gx <= W / 2; gx += 0.5) {
+        const px = toX(gx);
+        ctx2D.beginPath(); ctx2D.moveTo(px, oy); ctx2D.lineTo(px, oy + drawH); ctx2D.stroke();
+      }
+      for (let gy = 0.5; gy < H; gy += 0.5) {
+        const py = toY(gy);
+        ctx2D.beginPath(); ctx2D.moveTo(ox, py); ctx2D.lineTo(ox + drawW, py); ctx2D.stroke();
+      }
+
+      // Container border
+      ctx2D.strokeStyle = '#94a3b8';
+      ctx2D.lineWidth = 2;
+      ctx2D.strokeRect(ox, oy, drawW, drawH);
+
+      // Width dimension top
+      ctx2D.fillStyle = '#38bdf8';
+      ctx2D.font = 'bold 11px ui-monospace, monospace';
+      ctx2D.textAlign = 'center';
+      ctx2D.fillText(`${W.toFixed(2)} m`, ox + drawW / 2, oy - 10);
+
+      // Height dimension right
+      ctx2D.save();
+      ctx2D.fillStyle = '#38bdf8';
+      ctx2D.font = 'bold 10px ui-monospace, monospace';
+      ctx2D.textAlign = 'left';
+      ctx2D.fillText(`${H.toFixed(2)}m`, ox + drawW + 4, oy + drawH / 2 + 3);
+      ctx2D.restore();
+
+      // Draw items (sorted so selected is on top)
+      const sorted = [...state.items].sort((a, b) => (a.id === state.selectedId ? 1 : b.id === state.selectedId ? -1 : a.z - b.z));
+      const overlapIds = getOverlapIds();
+
+      for (const it of sorted) {
+        const { effW, effH } = getItemDims(it);
+        const cx = toX(it.x);
+        const cy = toY(it.y);
+        const rx = (effW / 2) * scale;
+        const ry = (effH / 2) * scale;
+
+        const isLim = checkItemAlert(it);
+        const isOv = overlapIds.has(it.id);
+        const isSel = it.id === state.selectedId;
+        const fillCol = isLim ? '#ef4444' : (isOv ? '#f97316' : it.color);
+
+        ctx2D.save();
+        ctx2D.fillStyle = fillCol;
+        ctx2D.globalAlpha = isSel ? 0.95 : 0.80;
+        ctx2D.strokeStyle = isSel ? '#facc15' : '#0f172a';
+        ctx2D.lineWidth = isSel ? 2.5 : 1.2;
+
+        const isRot = Math.abs(Math.round((it.rotY || 0) / (Math.PI / 2))) % 2 === 1;
+        if (it.type === 'roll' && !isRot) {
+          ctx2D.beginPath();
+          ctx2D.ellipse(cx, cy, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
+          ctx2D.fill();
+          ctx2D.stroke();
+        } else {
+          ctx2D.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+          ctx2D.strokeRect(cx - rx, cy - ry, rx * 2, ry * 2);
+        }
+
+        // Item label inside
+        ctx2D.globalAlpha = 1;
+        ctx2D.fillStyle = '#0f172a';
+        ctx2D.font = 'bold 9px ui-sans-serif, sans-serif';
+        ctx2D.textAlign = 'center';
+        ctx2D.textBaseline = 'middle';
+        const txt = it.type === 'roll' ? `Ø${it.dia.toFixed(2)}` : `${effW.toFixed(1)}×${effH.toFixed(1)}`;
+        if (rx > 12 && ry > 8) ctx2D.fillText(txt, cx, cy);
+        ctx2D.restore();
+      }
+
+      // Forklift red dashed line (interactive!)
+      const fy = toY(state.forkliftHeight);
+      ctx2D.save();
+      ctx2D.strokeStyle = '#ef4444';
+      ctx2D.lineWidth = 2;
+      ctx2D.setLineDash([6, 4]);
+      ctx2D.beginPath();
+      ctx2D.moveTo(ox, fy);
+      ctx2D.lineTo(ox + drawW, fy);
+      ctx2D.stroke();
+      ctx2D.setLineDash([]);
+
+      // Handle dot on left
+      ctx2D.fillStyle = '#ef4444';
+      ctx2D.beginPath();
+      ctx2D.arc(ox, fy, 4.5, 0, Math.PI * 2);
+      ctx2D.fill();
+
+      ctx2D.fillStyle = '#f87171';
+      ctx2D.font = 'bold 10px ui-monospace, monospace';
+      ctx2D.textAlign = 'right';
+      ctx2D.fillText(`${state.forkliftHeight.toFixed(2)}m`, ox - 7, fy + 3);
+      ctx2D.restore();
+
+      // Floor label
+      ctx2D.fillStyle = '#64748b';
+      ctx2D.font = '10px ui-sans-serif, sans-serif';
+      ctx2D.textAlign = 'center';
+      ctx2D.fillText('Lantai Kontena (0.00m)', ox + drawW / 2, oy + drawH + 15);
+    }
+
+    function get2DPointer(e) {
+      const rect = canvas2D.getBoundingClientRect();
+      return { px: e.clientX - rect.left, py: e.clientY - rect.top };
+    }
+
+    function from2D(px, py) {
+      const { W } = getCont();
+      const x = (px - layout2D.ox) / layout2D.scale - W / 2;
+      const y = (layout2D.oy + layout2D.h - py) / layout2D.scale;
+      return { x, y };
+    }
+
+    canvas2D.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const { px, py } = get2DPointer(e);
+      const { W, H } = getCont();
+      const fy = layout2D.oy + layout2D.h - state.forkliftHeight * layout2D.scale;
+      // Check forklift red dashed line first
+      if (Math.abs(py - fy) < 8 && px >= layout2D.ox - 40 && px <= layout2D.ox + layout2D.w) {
+        drag2DForklift = true;
+        canvas2D.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      const pt = from2D(px, py);
+      // Hit test items from top to bottom
+      let hit = null;
+      for (let i = state.items.length - 1; i >= 0; i--) {
+        const it = state.items[i];
+        const { effW, effH } = getItemDims(it);
+        if (Math.abs(pt.x - it.x) <= effW / 2 && Math.abs(pt.y - it.y) <= effH / 2) {
+          hit = it;
+          break;
+        }
+      }
+      if (hit) {
+        state.selectedId = hit.id;
+        drag2DItem = hit;
+        drag2DOffset = { x: hit.x - pt.x, y: hit.y - pt.y };
+        canvas2D.setPointerCapture(e.pointerId);
+        renderItems();
+      } else {
+        state.selectedId = null;
+        renderItems();
+      }
+    });
+
+    canvas2D.addEventListener('pointermove', (e) => {
+      const { px, py } = get2DPointer(e);
+      const { W, H } = getCont();
+      if (drag2DForklift) {
+        const newY = Math.max(0.5, Math.min(H, (layout2D.oy + layout2D.h - py) / layout2D.scale));
+        state.forkliftHeight = Number(newY.toFixed(2));
+        document.getElementById('forkliftSlider').value = state.forkliftHeight;
+        document.getElementById('forkliftVal').textContent = state.forkliftHeight.toFixed(2) + ' m';
+        if (forkliftPlaneMesh) forkliftPlaneMesh.position.y = state.forkliftHeight;
+        renderItems();
+        return;
+      }
+      if (drag2DItem) {
+        const pt = from2D(px, py);
+        const { effW, effH } = getItemDims(drag2DItem);
+        const nx = pt.x + drag2DOffset.x;
+        const ny = pt.y + drag2DOffset.y;
+        // Clamp softly around container
+        drag2DItem.x = Math.max(-W / 2 - 0.5, Math.min(W / 2 + 0.5, nx));
+        drag2DItem.y = Math.max(effH / 2, Math.min(H - effH / 2 + 0.3, ny));
+        renderItems();
+      }
+    });
+
+    canvas2D.addEventListener('pointerup', (e) => {
+      if (drag2DForklift || drag2DItem) {
+        drag2DForklift = false;
+        drag2DItem = null;
+        try { canvas2D.releasePointerCapture(e.pointerId); } catch (_) {}
+        renderItems();
+      }
+    });
+    // ================= END 2D FRONT VIEW =================
 
     function animate() {
       requestAnimationFrame(animate);
