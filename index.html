@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual V5) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V5.1) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -224,6 +224,19 @@
             <div>
               <label class="text-[9px] text-slate-400">Tinggi (Y)</label>
               <input id="selY" type="number" step="0.05" class="w-full px-1.5 py-1 rounded bg-slate-950 border border-slate-700 font-mono" />
+            </div>
+          </div>
+
+          <div class="p-2 rounded bg-slate-950/80 border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="text-slate-400 font-medium">Naik / Turun Ketinggian (Y)</span>
+              <span id="selBottomTop" class="font-mono text-amber-300">-</span>
+            </div>
+            <input id="selYSlider" type="range" min="0.05" max="2.60" step="0.01" class="w-full cursor-pointer" />
+            <div class="grid grid-cols-3 gap-1">
+              <button id="btnYDown" type="button" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-200">▼ -0.05m</button>
+              <button id="btnYUp" type="button" class="py-1 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-[10px] font-mono text-emerald-300 font-semibold">▲ +0.05m</button>
+              <button id="btnStackAboveSel" type="button" class="py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] text-amber-300 font-semibold">Tindih Atas</button>
             </div>
           </div>
           <div class="grid grid-cols-3 gap-1">
@@ -605,6 +618,15 @@
       document.getElementById('selX').value = it.x.toFixed(2);
       document.getElementById('selY').value = it.y.toFixed(2);
       document.getElementById('selZ').value = it.z.toFixed(2);
+      const { effH } = getItemDims(it);
+      const contH = getCont().H;
+      const sliderY = document.getElementById('selYSlider');
+      sliderY.min = (effH / 2).toFixed(2);
+      sliderY.max = Math.max(effH / 2 + 0.1, contH - effH / 2).toFixed(2);
+      sliderY.value = Math.max(Number(sliderY.min), Math.min(Number(sliderY.max), it.y)).toFixed(2);
+      const botY = Math.max(0, it.y - effH / 2);
+      const topY = it.y + effH / 2;
+      document.getElementById('selBottomTop').textContent = `Bawah ${botY.toFixed(2)}m · Atas ${topY.toFixed(2)}m`;
     }
 
     // RAYCASTER DRAG & DROP
@@ -632,11 +654,11 @@
         if (draggingItem) {
           controls.enabled = false;
           if (e.shiftKey) {
-            const camDir = new THREE.Vector3();
-            camera.getWorldDirection(camDir);
-            camDir.y = 0;
-            camDir.normalize();
-            dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hits[0].point);
+            const toCam = new THREE.Vector3().subVectors(camera.position, hits[0].point);
+            toCam.y = 0;
+            if (toCam.lengthSq() < 0.0001) toCam.set(0, 0, 1);
+            toCam.normalize();
+            dragPlane.setFromNormalAndCoplanarPoint(toCam, new THREE.Vector3(hits[0].point.x, draggingItem.y, hits[0].point.z));
           } else {
             dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, draggingItem.y, 0));
           }
@@ -708,6 +730,8 @@
         else if (e.key === 'ArrowRight') it.x += step;
         else if (e.key === 'ArrowUp') it.z -= step;
         else if (e.key === 'ArrowDown') it.z += step;
+        else if (e.key === 'PageUp') it.y += step;
+        else if (e.key === 'PageDown') it.y = Math.max(getItemDims(it).effH / 2, it.y - step);
         else return;
         e.preventDefault();
         renderItems();
@@ -824,6 +848,51 @@
         it.z = Number(document.getElementById('selZ').value);
         renderItems();
       });
+    });
+
+    document.getElementById('selYSlider').addEventListener('input', (e) => {
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) return;
+      it.y = Number(e.target.value);
+      renderItems();
+    });
+
+    document.getElementById('btnYUp').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) return;
+      it.y = Number((it.y + 0.05).toFixed(3));
+      renderItems();
+    });
+
+    document.getElementById('btnYDown').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) return;
+      const minY = getItemDims(it).effH / 2;
+      it.y = Math.max(minY, Number((it.y - 0.05).toFixed(3)));
+      renderItems();
+    });
+
+    document.getElementById('btnStackAboveSel').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) return;
+      const d1 = getItemDims(it);
+      // Cari item lain yang paling dekat/menindih di X & Z untuk naikkan ke atasnya
+      let bestTop = 0;
+      for (const other of state.items) {
+        if (other.id === it.id) continue;
+        const d2 = getItemDims(other);
+        const nearX = Math.abs(it.x - other.x) <= (d1.effW + d2.effW) / 2 + 0.05;
+        const nearZ = Math.abs(it.z - other.z) <= (d1.effL + d2.effL) / 2 + 0.05;
+        if (nearX && nearZ) {
+          bestTop = Math.max(bestTop, other.y + d2.effH / 2);
+        }
+      }
+      if (bestTop > 0) {
+        it.y = bestTop + d1.effH / 2;
+      } else {
+        it.y += d1.effH;
+      }
+      renderItems();
     });
 
     document.getElementById('btnSnapFloor').addEventListener('click', () => {
