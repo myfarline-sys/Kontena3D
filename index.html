@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Container Loading Capacity 3D (Manual) — by myfarline</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #0f172a; color: #f8fafc; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    input[type="range"] { accent-color: #eab308; }
+    .panel-glass { background: rgba(15, 23, 42, 0.94); border-color: #1e293b; }
+    #viewport canvas { display: block; width: 100% !important; height: 100% !important; outline: none; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="flex flex-col h-screen select-none">
+
+  <!-- TOP HEADER -->
+  <header class="h-12 shrink-0 bg-slate-950 border-b border-slate-800 px-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-sm">3D</div>
+      <div>
+        <h1 class="text-sm font-bold tracking-wide text-slate-100 leading-tight">Container Loading Capacity 3D</h1>
+        <p class="text-[10px] text-slate-400 leading-tight">Mod Susunan Manual · Roll Geosynthetics &amp; Kotak</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span class="px-2.5 py-1 rounded-md bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">Mod Manual</span>
+      <button id="btnToggleWalls" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition">Dinding: Lutsinar</button>
+    </div>
+  </header>
+
+  <!-- MAIN 3-PANEL LAYOUT -->
+  <div class="flex-1 flex min-h-0">
+
+    <!-- LEFT PANEL: CONTAINER, FORKLIFT & INSERT ITEM MANUAL -->
+    <aside class="w-72 shrink-0 panel-glass border-r flex flex-col min-h-0">
+      <div class="flex-1 overflow-y-auto p-3 space-y-4">
+
+        <!-- Kontena -->
+        <section class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Jenis Kontena</h2>
+            <span id="containerDimBadge" class="text-[10px] text-sky-400 font-mono">12.03 × 2.35 × 2.69m</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <button data-ctype="20GP" class="ctype-btn py-1.5 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium">20ft GP</button>
+            <button data-ctype="40GP" class="ctype-btn py-1.5 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium">40ft GP</button>
+            <button data-ctype="40HC" class="ctype-btn py-1.5 rounded-md border border-sky-500 bg-sky-600/20 text-sky-300 font-semibold">40ft HC</button>
+          </div>
+        </section>
+
+        <!-- Had Ketinggian Mata Forklif -->
+        <section class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="forkliftSlider" class="text-[11px] font-bold text-amber-300">Had Ketinggian Mata Forklif</label>
+            <span id="forkliftVal" class="text-xs font-mono font-bold text-amber-400">2.45 m</span>
+          </div>
+          <input id="forkliftSlider" type="range" min="0.50" max="2.69" step="0.01" value="2.45" class="w-full cursor-pointer" />
+          <div class="flex items-center justify-between text-[10px] text-amber-200/70">
+            <span>0.50 m</span>
+            <label class="flex items-center gap-1 cursor-pointer">
+              <input id="showForkliftPlane" type="checkbox" checked class="accent-amber-400" />
+              <span>Tunjuk Laser</span>
+            </label>
+            <span id="forkliftMaxLbl">2.69 m</span>
+          </div>
+        </section>
+
+        <!-- Manual Insert Form -->
+        <section class="space-y-2.5">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Insert Item Manual</h2>
+
+          <div class="grid grid-cols-2 gap-1 bg-slate-900 border border-slate-700 rounded-lg p-0.5 text-xs">
+            <button id="btnTypeRoll" class="py-1 rounded-md bg-emerald-600 text-white font-semibold">Roll (P×Ø)</button>
+            <button id="btnTypeBox" class="py-1 rounded-md text-slate-300 hover:text-white">Kotak (P×L×T)</button>
+          </div>
+
+          <div id="manualRollPresets" class="flex flex-wrap gap-1">
+            <button data-mlen="5.2" data-mdia="0.55" data-mw="320" class="man-preset px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-sky-300">5.2m</button>
+            <button data-mlen="4.5" data-mdia="0.50" data-mw="260" class="man-preset px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-emerald-300">4.5m</button>
+            <button data-mlen="4.0" data-mdia="0.48" data-mw="220" class="man-preset px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-violet-300">4.0m</button>
+            <button data-mlen="2.0" data-mdia="0.45" data-mw="110" class="man-preset px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-amber-300">2.0m</button>
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <div>
+              <label class="text-[10px] text-slate-400">Nama / Label</label>
+              <input id="manLabel" type="text" value="ROLL-5.2m" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 focus:border-sky-500 outline-none" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400">Panjang (m)</label>
+                <input id="manLen" type="number" step="0.05" min="0.2" value="5.20" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+              </div>
+              <div id="wrapDia">
+                <label class="text-[10px] text-slate-400">Diameter Ø (m)</label>
+                <input id="manDia" type="number" step="0.01" min="0.1" value="0.55" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+              </div>
+              <div id="wrapWidth" class="hidden">
+                <label class="text-[10px] text-slate-400">Lebar (m)</label>
+                <input id="manWidth" type="number" step="0.05" min="0.1" value="1.00" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+              </div>
+              <div id="wrapHeight" class="hidden">
+                <label class="text-[10px] text-slate-400">Tinggi (m)</label>
+                <input id="manHeight" type="number" step="0.05" min="0.1" value="0.80" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">Berat / unit (kg)</label>
+                <input id="manWeight" type="number" step="1" min="0" value="320" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">Kuantiti</label>
+                <input id="manQty" type="number" step="1" min="1" max="50" value="1" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+              </div>
+            </div>
+
+            <div>
+              <label class="text-[10px] text-slate-400">Warna</label>
+              <input id="manColor" type="color" value="#38bdf8" class="w-full h-8 mt-0.5 rounded bg-slate-900 border border-slate-700 cursor-pointer" />
+            </div>
+          </div>
+
+          <button id="btnInsertManual" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white tracking-wide shadow transition">
+            + INSERT KE KONTENA
+          </button>
+
+          <div class="text-[10px] text-slate-400 bg-slate-900/70 border border-slate-800 rounded p-2 leading-relaxed">
+            <strong class="text-slate-200">Kawalan Tetikus:</strong><br />
+            • Klik &amp; seret item dalam 3D<br />
+            • <kbd class="px-1 bg-slate-800 rounded">Shift + Seret</kbd> untuk naik/turun (Y)<br />
+            • <kbd class="px-1 bg-slate-800 rounded">Arrow Keys</kbd> geser halus 0.05m<br />
+            • <kbd class="px-1 bg-slate-800 rounded">R</kbd> reset kamera · <kbd class="px-1 bg-slate-800 rounded">Del</kbd> padam
+          </div>
+        </section>
+
+      </div>
+
+      <div class="p-2 border-t border-slate-800 text-[10px] text-center text-slate-500">
+        Container Loading 3D · <span class="text-slate-300 font-medium">by myfarline</span>
+      </div>
+    </aside>
+
+    <!-- CENTER 3D VIEWPORT -->
+    <main class="flex-1 relative min-w-0 bg-slate-950">
+      <div id="viewport" class="absolute inset-0"></div>
+
+      <!-- Top Camera Bar -->
+      <div class="absolute top-3 left-3 flex items-center gap-1.5 bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg p-1 text-xs">
+        <button data-cam="iso" class="cam-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Isometrik</button>
+        <button data-cam="side" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Sisi</button>
+        <button data-cam="top" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Atas</button>
+        <button data-cam="door" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Pintu</button>
+      </div>
+
+      <!-- KPI Overlay -->
+      <div class="absolute top-3 right-3 flex items-center gap-2 text-xs">
+        <div class="bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg px-3 py-1.5">
+          <div class="text-[10px] text-slate-400">Item Masuk</div>
+          <div id="kpiCount" class="font-bold font-mono text-sky-400">0</div>
+        </div>
+        <div class="bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg px-3 py-1.5">
+          <div class="text-[10px] text-slate-400">Jumlah Berat (GW)</div>
+          <div id="kpiWeight" class="font-bold font-mono text-emerald-400">0 kg</div>
+        </div>
+        <div id="kpiAlertBox" class="hidden bg-red-600/20 backdrop-blur border border-red-500/60 rounded-lg px-3 py-1.5">
+          <div class="text-[10px] text-red-300">Amaran Had</div>
+          <div id="kpiAlerts" class="font-bold font-mono text-red-400">0 item</div>
+        </div>
+      </div>
+
+      <!-- Bottom Hint -->
+      <div class="absolute bottom-3 left-3 text-[11px] bg-slate-900/80 border border-slate-800 rounded-md px-2.5 py-1 text-slate-400">
+        Putar: Seret Kiri · Pan: Seret Kanan · Zoom: Scroll · <span class="text-emerald-400 font-medium">Mod Susunan Manual (Seret Mouse)</span>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: SELECTED ITEM CONTROLS & ITEM LIST -->
+    <aside class="w-72 shrink-0 panel-glass border-l flex flex-col min-h-0">
+      <div class="p-3 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Kawalan Manual</h2>
+        <button id="btnClearAll" class="text-[10px] px-2 py-1 rounded bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300">Kosongkan</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 space-y-3">
+
+        <!-- Compact Summary -->
+        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5 text-xs">
+          <div class="flex justify-between"><span class="text-slate-400">Tinggi Maksimum:</span><span id="sumMaxY" class="font-mono text-slate-200">0.00 m</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Baki Panjang Pintu:</span><span id="sumRemLen" class="font-mono text-slate-200">0.00 m</span></div>
+        </div>
+
+        <!-- Selected Item Inspector -->
+        <div id="selectedInspector" class="hidden p-2.5 rounded-lg bg-slate-900 border border-sky-500/40 space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span id="selName" class="font-bold text-sky-300 truncate">-</span>
+            <span id="selDim" class="text-[10px] font-mono text-slate-400">-</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+            <div>
+              <label class="text-[9px] text-slate-400">Panjang (Z)</label>
+              <input id="selZ" type="number" step="0.05" class="w-full px-1.5 py-1 rounded bg-slate-950 border border-slate-700 font-mono" />
+            </div>
+            <div>
+              <label class="text-[9px] text-slate-400">Lebar (X)</label>
+              <input id="selX" type="number" step="0.05" class="w-full px-1.5 py-1 rounded bg-slate-950 border border-slate-700 font-mono" />
+            </div>
+            <div>
+              <label class="text-[9px] text-slate-400">Tinggi (Y)</label>
+              <input id="selY" type="number" step="0.05" class="w-full px-1.5 py-1 rounded bg-slate-950 border border-slate-700 font-mono" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button id="btnSnapFloor" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200">Snap Lantai</button>
+            <button id="btnSnapTop" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200">Snap Atas</button>
+            <button id="btnRotate90" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200">Putar 90°</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btnDupSel" class="py-1 rounded bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-[10px] text-sky-300 font-semibold">Salin Item</button>
+            <button id="btnDelSel" class="py-1 rounded bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-[10px] text-red-300 font-semibold">Padam</button>
+          </div>
+        </div>
+
+        <!-- Item List in Container -->
+        <div>
+          <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Senarai Item Dalam Kontena (<span id="listCount">0</span>)</h3>
+          <div id="placedList" class="space-y-1 text-xs"></div>
+        </div>
+
+      </div>
+    </aside>
+
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const CONTAINERS = {
+      '20GP': { name: '20ft GP', L: 5.89, W: 2.35, H: 2.39 },
+      '40GP': { name: '40ft GP', L: 12.03, W: 2.35, H: 2.39 },
+      '40HC': { name: '40ft HC', L: 12.03, W: 2.35, H: 2.69 }
+    };
+
+    let state = {
+      ctype: '40HC',
+      forkliftHeight: 2.45,
+      wallMode: 1, // 0 hidden, 1 transparent, 2 thicker
+      manualType: 'roll',
+      selectedId: null,
+      nextId: 1,
+      items: [] // { id, type, label, L, W, H, dia, weight, color, x, y, z, rotY, alert }
+    };
+
+    // THREE SETUP
+    const viewport = document.getElementById('viewport');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+
+    const camera = new THREE.PerspectiveCamera(45, viewport.clientWidth / viewport.clientHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+    viewport.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight.position.set(12, 18, 10);
+    scene.add(dirLight);
+    const backLight = new THREE.DirectionalLight(0x94a3b8, 0.4);
+    backLight.position.set(-10, 8, -10);
+    scene.add(backLight);
+
+    const gridHelper = new THREE.GridHelper(24, 24, 0x334155, 0x1e293b);
+    gridHelper.position.y = -0.005;
+    scene.add(gridHelper);
+
+    const containerGroup = new THREE.Group();
+    const itemsGroup = new THREE.Group();
+    scene.add(containerGroup);
+    scene.add(itemsGroup);
+
+    let forkliftPlaneMesh = null;
+    const meshMap = new Map();
+
+    function getCont() { return CONTAINERS[state.ctype]; }
+
+    function buildContainer() {
+      while (containerGroup.children.length) containerGroup.remove(containerGroup.children[0]);
+      const { L, W, H } = getCont();
+
+      // Floor
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(W, 0.04, L),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+      );
+      floor.position.set(0, -0.02, 0);
+      containerGroup.add(floor);
+
+      // Edges
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, L)),
+        new THREE.LineBasicMaterial({ color: 0x94a3b8 })
+      );
+      edges.position.set(0, H / 2, 0);
+      containerGroup.add(edges);
+
+      // Walls
+      if (state.wallMode !== 0) {
+        const opacity = state.wallMode === 1 ? 0.10 : 0.25;
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false
+        });
+        const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(L, H), wallMat);
+        leftWall.rotation.y = Math.PI / 2;
+        leftWall.position.set(-W / 2, H / 2, 0);
+        containerGroup.add(leftWall);
+
+        const rightWall = leftWall.clone();
+        rightWall.position.set(W / 2, H / 2, 0);
+        containerGroup.add(rightWall);
+
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(W, H), wallMat);
+        backWall.position.set(0, H / 2, -L / 2);
+        containerGroup.add(backWall);
+      }
+
+      // Door indicator frame (front +Z)
+      const doorLine = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, 0.02)),
+        new THREE.LineBasicMaterial({ color: 0x22c55e })
+      );
+      doorLine.position.set(0, H / 2, L / 2);
+      containerGroup.add(doorLine);
+
+      // Forklift blade height laser plane
+      const planeMat = new THREE.MeshBasicMaterial({
+        color: 0xeab308, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false
+      });
+      forkliftPlaneMesh = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.3, L + 0.3), planeMat);
+      forkliftPlaneMesh.rotation.x = -Math.PI / 2;
+      forkliftPlaneMesh.position.set(0, state.forkliftHeight, 0);
+      const border = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 0.3, L + 0.3)),
+        new THREE.LineBasicMaterial({ color: 0xfacc15 })
+      );
+      forkliftPlaneMesh.add(border);
+      forkliftPlaneMesh.visible = document.getElementById('showForkliftPlane').checked;
+      containerGroup.add(forkliftPlaneMesh);
+
+      const slider = document.getElementById('forkliftSlider');
+      slider.max = H.toFixed(2);
+      if (state.forkliftHeight > H) {
+        state.forkliftHeight = H;
+        slider.value = H.toFixed(2);
+      }
+      document.getElementById('forkliftVal').textContent = state.forkliftHeight.toFixed(2) + ' m';
+      document.getElementById('forkliftMaxLbl').textContent = H.toFixed(2) + ' m';
+      document.getElementById('containerDimBadge').textContent = `${L.toFixed(2)} × ${W.toFixed(2)} × ${H.toFixed(2)}m`;
+    }
+
+    function setCameraView(view) {
+      const { L, W, H } = getCont();
+      controls.target.set(0, H * 0.45, 0);
+      if (view === 'iso') camera.position.set(L * 0.75, H * 2.2, L * 0.85);
+      else if (view === 'side') camera.position.set(L * 1.15, H * 0.65, 0);
+      else if (view === 'top') camera.position.set(0, L * 1.25, 0.01);
+      else if (view === 'door') camera.position.set(0, H * 0.75, L * 0.95);
+      controls.update();
+    }
+
+    function getItemDims(it) {
+      const isRot = Math.abs(Math.round((it.rotY || 0) / (Math.PI / 2))) % 2 === 1;
+      if (it.type === 'roll') {
+        const effL = isRot ? it.dia : it.L;
+        const effW = isRot ? it.L : it.dia;
+        return { effL, effW, effH: it.dia };
+      }
+      return { effL: isRot ? it.W : it.L, effW: isRot ? it.L : it.W, effH: it.H };
+    }
+
+    function checkItemAlert(it) {
+      const { L, W, H } = getCont();
+      const { effL, effW, effH } = getItemDims(it);
+      const halfL = effL / 2, halfW = effW / 2, halfH = effH / 2;
+      const topY = it.y + halfH;
+      const overForklift = topY > state.forkliftHeight + 0.005;
+      const outBounds =
+        it.x - halfW < -W / 2 - 0.01 ||
+        it.x + halfW > W / 2 + 0.01 ||
+        it.z - halfL < -L / 2 - 0.01 ||
+        it.z + halfL > L / 2 + 0.01 ||
+        it.y - halfH < -0.01 ||
+        topY > H + 0.01;
+      return overForklift || outBounds;
+    }
+
+    function renderItems() {
+      while (itemsGroup.children.length) itemsGroup.remove(itemsGroup.children[0]);
+      meshMap.clear();
+
+      let totalWeight = 0;
+      let alertCount = 0;
+      let maxY = 0;
+      let maxZ = -getCont().L / 2;
+
+      for (const it of state.items) {
+        it.alert = checkItemAlert(it);
+        totalWeight += Number(it.weight) || 0;
+        if (it.alert) alertCount++;
+        const { effL, effH } = getItemDims(it);
+        maxY = Math.max(maxY, it.y + effH / 2);
+        maxZ = Math.max(maxZ, it.z + effL / 2);
+
+        const isSel = it.id === state.selectedId;
+        const baseColor = it.alert ? 0xef4444 : new THREE.Color(it.color).getHex();
+        const mat = new THREE.MeshStandardMaterial({
+          color: baseColor,
+          roughness: 0.45,
+          metalness: 0.15,
+          emissive: isSel ? 0x0284c7 : (it.alert ? 0x7f1d1d : 0x000000),
+          emissiveIntensity: isSel ? 0.45 : (it.alert ? 0.35 : 0)
+        });
+
+        let geom;
+        if (it.type === 'roll') {
+          geom = new THREE.CylinderGeometry(it.dia / 2, it.dia / 2, it.L, 24);
+          geom.rotateX(Math.PI / 2);
+        } else {
+          geom = new THREE.BoxGeometry(it.W, it.H, it.L);
+        }
+
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.position.set(it.x, it.y, it.z);
+        mesh.rotation.y = it.rotY || 0;
+        mesh.userData = { id: it.id };
+
+        if (isSel) {
+          const outline = new THREE.LineSegments(
+            new THREE.EdgesGeometry(geom),
+            new THREE.LineBasicMaterial({ color: 0xffffff })
+          );
+          mesh.add(outline);
+        }
+
+        itemsGroup.add(mesh);
+        meshMap.set(it.id, mesh);
+      }
+
+      document.getElementById('kpiCount').textContent = state.items.length;
+      document.getElementById('kpiWeight').textContent = totalWeight.toLocaleString() + ' kg';
+      const alertBox = document.getElementById('kpiAlertBox');
+      if (alertCount > 0) {
+        alertBox.classList.remove('hidden');
+        document.getElementById('kpiAlerts').textContent = alertCount + ' item';
+      } else {
+        alertBox.classList.add('hidden');
+      }
+
+      document.getElementById('sumMaxY').textContent = maxY.toFixed(2) + ' m';
+      const remLen = Math.max(0, getCont().L / 2 - maxZ);
+      document.getElementById('sumRemLen').textContent = remLen.toFixed(2) + ' m';
+      document.getElementById('listCount').textContent = state.items.length;
+
+      renderPlacedList();
+      renderSelectedInspector();
+    }
+
+    function renderPlacedList() {
+      const box = document.getElementById('placedList');
+      box.innerHTML = '';
+      if (state.items.length === 0) {
+        box.innerHTML = '<div class="text-[11px] text-slate-500 text-center py-4">Tiada item dalam kontena.<br/>Tekan <span class="text-emerald-400">+ INSERT KE KONTENA</span> untuk mula.</div>';
+        return;
+      }
+      state.items.forEach(it => {
+        const isSel = it.id === state.selectedId;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between px-2 py-1.5 rounded border cursor-pointer transition ${
+          isSel ? 'bg-sky-600/20 border-sky-500 text-white' : 'bg-slate-900/70 border-slate-800 hover:border-slate-600 text-slate-300'
+        }`;
+        const dimTxt = it.type === 'roll' ? `${it.L}×Ø${it.dia}` : `${it.L}×${it.W}×${it.H}`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${it.alert ? '#ef4444' : it.color}"></span>
+            <div class="truncate">
+              <div class="text-[11px] font-medium truncate">${it.label}</div>
+              <div class="text-[9px] text-slate-400 font-mono">${dimTxt}m · ${it.weight}kg</div>
+            </div>
+          </div>
+          ${it.alert ? '<span class="text-[9px] text-red-400 font-bold">HAD!</span>' : ''}
+        `;
+        row.addEventListener('click', () => {
+          state.selectedId = it.id;
+          renderItems();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function renderSelectedInspector() {
+      const box = document.getElementById('selectedInspector');
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      document.getElementById('selName').textContent = it.label;
+      document.getElementById('selDim').textContent = it.type === 'roll' ? `${it.L}×Ø${it.dia}m` : `${it.L}×${it.W}×${it.H}m`;
+      document.getElementById('selX').value = it.x.toFixed(2);
+      document.getElementById('selY').value = it.y.toFixed(2);
+      document.getElementById('selZ').value = it.z.toFixed(2);
+    }
+
+    // RAYCASTER DRAG & DROP
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const dragPlane = new THREE.Plane();
+    const dragOffset = new THREE.Vector3();
+    let draggingItem = null;
+
+    function getPointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      getPointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(itemsGroup.children, false);
+      if (hits.length > 0) {
+        const id = hits[0].object.userData.id;
+        state.selectedId = id;
+        draggingItem = state.items.find(x => x.id === id);
+        if (draggingItem) {
+          controls.enabled = false;
+          if (e.shiftKey) {
+            const camDir = new THREE.Vector3();
+            camera.getWorldDirection(camDir);
+            camDir.y = 0;
+            camDir.normalize();
+            dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hits[0].point);
+          } else {
+            dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, draggingItem.y, 0));
+          }
+          const intersect = new THREE.Vector3();
+          raycaster.ray.intersectPlane(dragPlane, intersect);
+          dragOffset.set(draggingItem.x - intersect.x, draggingItem.y - intersect.y, draggingItem.z - intersect.z);
+        }
+        renderItems();
+      } else {
+        state.selectedId = null;
+        renderItems();
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!draggingItem) return;
+      getPointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const intersect = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(dragPlane, intersect)) {
+        if (e.shiftKey) {
+          const { effH } = getItemDims(draggingItem);
+          draggingItem.y = Math.max(effH / 2, intersect.y + dragOffset.y);
+        } else {
+          draggingItem.x = intersect.x + dragOffset.x;
+          draggingItem.z = intersect.z + dragOffset.z;
+        }
+        const mesh = meshMap.get(draggingItem.id);
+        if (mesh) mesh.position.set(draggingItem.x, draggingItem.y, draggingItem.z);
+        renderSelectedInspector();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (draggingItem) {
+        draggingItem = null;
+        controls.enabled = true;
+        renderItems();
+      }
+    });
+
+    // KEYBOARD SHORTCUTS
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'r' || e.key === 'R') {
+        setCameraView('iso');
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId !== null) {
+        state.items = state.items.filter(x => x.id !== state.selectedId);
+        state.selectedId = null;
+        renderItems();
+      } else if (state.selectedId !== null) {
+        const it = state.items.find(x => x.id === state.selectedId);
+        if (!it) return;
+        const step = 0.05;
+        if (e.key === 'ArrowLeft') it.x -= step;
+        else if (e.key === 'ArrowRight') it.x += step;
+        else if (e.key === 'ArrowUp') it.z -= step;
+        else if (e.key === 'ArrowDown') it.z += step;
+        else return;
+        e.preventDefault();
+        renderItems();
+      }
+    });
+
+    // UI EVENT LISTENERS
+    document.querySelectorAll('.ctype-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.ctype = btn.dataset.ctype;
+        document.querySelectorAll('.ctype-btn').forEach(b => {
+          const active = b.dataset.ctype === state.ctype;
+          b.className = active
+            ? 'ctype-btn py-1.5 rounded-md border border-sky-500 bg-sky-600/20 text-sky-300 font-semibold'
+            : 'ctype-btn py-1.5 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium';
+        });
+        buildContainer();
+        renderItems();
+      });
+    });
+
+    document.getElementById('btnToggleWalls').addEventListener('click', () => {
+      state.wallMode = (state.wallMode + 1) % 3;
+      const labels = ['Tersembunyi', 'Lutsinar', 'Tebal'];
+      document.getElementById('btnToggleWalls').textContent = 'Dinding: ' + labels[state.wallMode];
+      buildContainer();
+    });
+
+    document.getElementById('forkliftSlider').addEventListener('input', (e) => {
+      state.forkliftHeight = Number(e.target.value);
+      document.getElementById('forkliftVal').textContent = state.forkliftHeight.toFixed(2) + ' m';
+      if (forkliftPlaneMesh) forkliftPlaneMesh.position.y = state.forkliftHeight;
+      renderItems();
+    });
+
+    document.getElementById('showForkliftPlane').addEventListener('change', (e) => {
+      if (forkliftPlaneMesh) forkliftPlaneMesh.visible = e.target.checked;
+    });
+
+    document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => setCameraView(b.dataset.cam)));
+
+    // Manual type toggle
+    document.getElementById('btnTypeRoll').addEventListener('click', () => {
+      state.manualType = 'roll';
+      document.getElementById('btnTypeRoll').className = 'py-1 rounded-md bg-emerald-600 text-white font-semibold';
+      document.getElementById('btnTypeBox').className = 'py-1 rounded-md text-slate-300 hover:text-white';
+      document.getElementById('wrapDia').classList.remove('hidden');
+      document.getElementById('wrapWidth').classList.add('hidden');
+      document.getElementById('wrapHeight').classList.add('hidden');
+      document.getElementById('manualRollPresets').classList.remove('hidden');
+    });
+    document.getElementById('btnTypeBox').addEventListener('click', () => {
+      state.manualType = 'box';
+      document.getElementById('btnTypeBox').className = 'py-1 rounded-md bg-emerald-600 text-white font-semibold';
+      document.getElementById('btnTypeRoll').className = 'py-1 rounded-md text-slate-300 hover:text-white';
+      document.getElementById('wrapDia').classList.add('hidden');
+      document.getElementById('wrapWidth').classList.remove('hidden');
+      document.getElementById('wrapHeight').classList.remove('hidden');
+      document.getElementById('manualRollPresets').classList.add('hidden');
+      document.getElementById('manLabel').value = 'KOTAK-1';
+    });
+
+    document.querySelectorAll('.man-preset').forEach(b => {
+      b.addEventListener('click', () => {
+        document.getElementById('manLen').value = b.dataset.mlen;
+        document.getElementById('manDia').value = b.dataset.mdia;
+        document.getElementById('manWeight').value = b.dataset.mw;
+        document.getElementById('manLabel').value = `ROLL-${b.dataset.mlen}m`;
+      });
+    });
+
+    document.getElementById('btnInsertManual').addEventListener('click', () => {
+      const label = document.getElementById('manLabel').value || 'ITEM';
+      const L = Math.max(0.1, Number(document.getElementById('manLen').value));
+      const dia = Math.max(0.1, Number(document.getElementById('manDia').value));
+      const W = Math.max(0.1, Number(document.getElementById('manWidth').value));
+      const H = Math.max(0.1, Number(document.getElementById('manHeight').value));
+      const weight = Math.max(0, Number(document.getElementById('manWeight').value));
+      const qty = Math.max(1, Math.min(50, Number(document.getElementById('manQty').value)));
+      const color = document.getElementById('manColor').value;
+
+      const cont = getCont();
+      for (let i = 0; i < qty; i++) {
+        const effH = state.manualType === 'roll' ? dia : H;
+        const item = {
+          id: state.nextId++,
+          type: state.manualType,
+          label,
+          L,
+          W: state.manualType === 'roll' ? dia : W,
+          H: effH,
+          dia,
+          weight,
+          color,
+          x: 0,
+          y: effH / 2,
+          z: Math.min(cont.L / 2 - L / 2 - 0.1, 0 + i * 0.15),
+          rotY: 0
+        };
+        state.items.push(item);
+        state.selectedId = item.id;
+      }
+      renderItems();
+    });
+
+    // Inspector inputs
+    ['selX', 'selY', 'selZ'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        const it = state.items.find(x => x.id === state.selectedId);
+        if (!it) return;
+        it.x = Number(document.getElementById('selX').value);
+        it.y = Number(document.getElementById('selY').value);
+        it.z = Number(document.getElementById('selZ').value);
+        renderItems();
+      });
+    });
+
+    document.getElementById('btnSnapFloor').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) return;
+      it.y = getItemDims(it).effH / 2;
+      renderItems();
+    });
+
+    document.getElementById('btnSnapTop').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) return;
+      const d1 = getItemDims(it);
+      let top = 0;
+      for (const other of state.items) {
+        if (other.id === it.id) continue;
+        const d2 = getItemDims(other);
+        const overlapX = Math.abs(it.x - other.x) < (d1.effW + d2.effW) / 2 - 0.02;
+        const overlapZ = Math.abs(it.z - other.z) < (d1.effL + d2.effL) / 2 - 0.02;
+        if (overlapX && overlapZ) top = Math.max(top, other.y + d2.effH / 2);
+      }
+      it.y = top + d1.effH / 2;
+      renderItems();
+    });
+
+    document.getElementById('btnRotate90').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) return;
+      it.rotY = (it.rotY || 0) + Math.PI / 2;
+      renderItems();
+    });
+
+    document.getElementById('btnDupSel').addEventListener('click', () => {
+      const it = state.items.find(x => x.id === state.selectedId);
+      if (!it) return;
+      const copy = { ...it, id: state.nextId++, x: it.x + 0.15, z: it.z + 0.15 };
+      state.items.push(copy);
+      state.selectedId = copy.id;
+      renderItems();
+    });
+
+    document.getElementById('btnDelSel').addEventListener('click', () => {
+      state.items = state.items.filter(x => x.id !== state.selectedId);
+      state.selectedId = null;
+      renderItems();
+    });
+
+    document.getElementById('btnClearAll').addEventListener('click', () => {
+      state.items = [];
+      state.selectedId = null;
+      renderItems();
+    });
+
+    // Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = viewport.clientWidth / viewport.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // INIT
+    buildContainer();
+    setCameraView('iso');
+    renderItems();
+    animate();
+  </script>
+</body>
+</html>
