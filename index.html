@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual V3) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V4) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -282,13 +282,28 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
+    controls.zoomSpeed = 0.25; // Lebih perlahan & terkawal ikut scroll mouse
+    controls.rotateSpeed = 0.7;
+    controls.panSpeed = 0.65;
     controls.maxPolarAngle = Math.PI / 2 - 0.03; // Elak tembus bawah lantai
     controls.minPolarAngle = 0.08;
     controls.screenSpacePanning = false;
 
+    // Override wheel zoom supaya langkah zoom halus (bukan 2 step terus rapat)
+    controls.enableZoom = false;
+    let targetZoomDist = null;
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const offset = camera.position.clone().sub(controls.target);
+      const currentDist = offset.length();
+      const stepFactor = e.deltaY > 0 ? 1.07 : 0.93; // ~7% per tick scroll
+      const baseDist = targetZoomDist !== null ? targetZoomDist : currentDist;
+      targetZoomDist = Math.max(controls.minDistance, Math.min(controls.maxDistance, baseDist * stepFactor));
+    }, { passive: false });
+
     function updateCameraLimits() {
       const { L, W, H } = getCont();
-      controls.minDistance = Math.max(2.2, W * 1.1);
+      controls.minDistance = Math.max(1.5, W * 0.65);
       controls.maxDistance = Math.max(14, L * 2.1);
       clampTarget();
     }
@@ -408,6 +423,7 @@
       else if (view === 'side') camera.position.set(L * 1.15, H * 0.65, 0);
       else if (view === 'top') camera.position.set(0, L * 1.25, 0.01);
       else if (view === 'door') camera.position.set(0, H * 0.75, L * 0.95);
+      targetZoomDist = null;
       controls.update();
     }
 
@@ -822,6 +838,18 @@
 
     function animate() {
       requestAnimationFrame(animate);
+      if (targetZoomDist !== null) {
+        const offset = camera.position.clone().sub(controls.target);
+        const currentDist = offset.length();
+        const nextDist = THREE.MathUtils.lerp(currentDist, targetZoomDist, 0.14);
+        if (Math.abs(nextDist - targetZoomDist) < 0.01) {
+          offset.setLength(targetZoomDist);
+          targetZoomDist = null;
+        } else {
+          offset.setLength(nextDist);
+        }
+        camera.position.copy(controls.target).add(offset);
+      }
       controls.update();
       renderer.render(scene, camera);
     }
