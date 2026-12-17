@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual V4) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V5) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -437,6 +437,29 @@
       return { effL: isRot ? it.W : it.L, effW: isRot ? it.L : it.W, effH: it.H };
     }
 
+    function isItemOverlapping(a, b) {
+      const da = getItemDims(a);
+      const db = getItemDims(b);
+      const tol = 0.01; // toleransi 1cm untuk elak sentuhan rapat dianggap bertindih
+      const ox = Math.abs(a.x - b.x) < (da.effW + db.effW) / 2 - tol;
+      const oy = Math.abs(a.y - b.y) < (da.effH + db.effH) / 2 - tol;
+      const oz = Math.abs(a.z - b.z) < (da.effL + db.effL) / 2 - tol;
+      return ox && oy && oz;
+    }
+
+    function getOverlapIds() {
+      const ids = new Set();
+      for (let i = 0; i < state.items.length; i++) {
+        for (let j = i + 1; j < state.items.length; j++) {
+          if (isItemOverlapping(state.items[i], state.items[j])) {
+            ids.add(state.items[i].id);
+            ids.add(state.items[j].id);
+          }
+        }
+      }
+      return ids;
+    }
+
     function checkItemAlert(it) {
       const { L, W, H } = getCont();
       const { effL, effW, effH } = getItemDims(it);
@@ -459,25 +482,32 @@
 
       let totalWeight = 0;
       let alertCount = 0;
+      let overlapCount = 0;
       let maxY = 0;
       let maxZ = -getCont().L / 2;
+      const overlapIds = getOverlapIds();
 
       for (const it of state.items) {
-        it.alert = checkItemAlert(it);
+        it.alertLimit = checkItemAlert(it);
+        it.overlap = overlapIds.has(it.id);
+        it.alert = it.alertLimit || it.overlap;
         totalWeight += Number(it.weight) || 0;
-        if (it.alert) alertCount++;
+        if (it.alertLimit) alertCount++;
+        if (it.overlap) overlapCount++;
         const { effL, effH } = getItemDims(it);
         maxY = Math.max(maxY, it.y + effH / 2);
         maxZ = Math.max(maxZ, it.z + effL / 2);
 
         const isSel = it.id === state.selectedId;
-        const baseColor = it.alert ? 0xef4444 : new THREE.Color(it.color).getHex();
+        const alertColor = it.alertLimit ? 0xef4444 : (it.overlap ? 0xf97316 : null); // Merah = Had/Luar, Oren = Bertindih
+        const baseColor = alertColor !== null ? alertColor : new THREE.Color(it.color).getHex();
+        const emissiveHex = isSel ? 0x0284c7 : (it.alertLimit ? 0x7f1d1d : (it.overlap ? 0x9a3412 : 0x000000));
         const mat = new THREE.MeshStandardMaterial({
           color: baseColor,
           roughness: 0.45,
           metalness: 0.15,
-          emissive: isSel ? 0x0284c7 : (it.alert ? 0x7f1d1d : 0x000000),
-          emissiveIntensity: isSel ? 0.45 : (it.alert ? 0.35 : 0)
+          emissive: emissiveHex,
+          emissiveIntensity: isSel ? 0.45 : (alertColor !== null ? 0.40 : 0)
         });
 
         let geom;
@@ -508,9 +538,12 @@
       document.getElementById('kpiCount').textContent = state.items.length;
       document.getElementById('kpiWeight').textContent = totalWeight.toLocaleString() + ' kg';
       const alertBox = document.getElementById('kpiAlertBox');
-      if (alertCount > 0) {
+      if (alertCount > 0 || overlapCount > 0) {
         alertBox.classList.remove('hidden');
-        document.getElementById('kpiAlerts').textContent = alertCount + ' item';
+        const parts = [];
+        if (overlapCount > 0) parts.push(`${overlapCount} tindih`);
+        if (alertCount > 0) parts.push(`${alertCount} had`);
+        document.getElementById('kpiAlerts').textContent = parts.join(' · ');
       } else {
         alertBox.classList.add('hidden');
       }
@@ -540,13 +573,16 @@
         const dimTxt = it.type === 'roll' ? `${it.L}×Ø${it.dia}` : `${it.L}×${it.W}×${it.H}`;
         row.innerHTML = `
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${it.alert ? '#ef4444' : it.color}"></span>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${it.alertLimit ? '#ef4444' : (it.overlap ? '#f97316' : it.color)}"></span>
             <div class="truncate">
               <div class="text-[11px] font-medium truncate">${it.label}</div>
               <div class="text-[9px] text-slate-400 font-mono">${dimTxt}m · ${it.weight}kg</div>
             </div>
           </div>
-          ${it.alert ? '<span class="text-[9px] text-red-400 font-bold">HAD!</span>' : ''}
+          <div class="flex flex-col items-end gap-0.5 shrink-0">
+            ${it.overlap ? '<span class="text-[9px] px-1 rounded bg-orange-500/20 text-orange-400 font-bold">TINDIH</span>' : ''}
+            ${it.alertLimit ? '<span class="text-[9px] px-1 rounded bg-red-500/20 text-red-400 font-bold">HAD!</span>' : ''}
+          </div>
         `;
         row.addEventListener('click', () => {
           state.selectedId = it.id;
@@ -631,6 +667,18 @@
         }
         const mesh = meshMap.get(draggingItem.id);
         if (mesh) mesh.position.set(draggingItem.x, draggingItem.y, draggingItem.z);
+        const liveOverlaps = getOverlapIds();
+        for (const it of state.items) {
+          const m = meshMap.get(it.id);
+          if (!m) continue;
+          const isLim = checkItemAlert(it);
+          const isOv = liveOverlaps.has(it.id);
+          const col = isLim ? 0xef4444 : (isOv ? 0xf97316 : new THREE.Color(it.color).getHex());
+          m.material.color.setHex(col);
+          const isSel = it.id === state.selectedId;
+          m.material.emissive.setHex(isSel ? 0x0284c7 : (isLim ? 0x7f1d1d : (isOv ? 0x9a3412 : 0x000000)));
+          m.material.emissiveIntensity = isSel ? 0.45 : ((isLim || isOv) ? 0.40 : 0);
+        }
         renderSelectedInspector();
       }
     });
