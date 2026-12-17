@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual V5.2) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V5.3) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -39,6 +39,7 @@
 
     <div class="flex items-center gap-2">
       <button id="btnToggle2D" class="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">Paparan 2D: ON</button>
+      <button id="btnToggleOverlap" class="px-2.5 py-1 rounded-md bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold transition">Alert Tindih: ON</button>
       <button id="btnToggleWalls" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition">Dinding: Lutsinar</button>
     </div>
   </header>
@@ -296,6 +297,7 @@
       ctype: '40HC',
       forkliftHeight: 2.45,
       wallMode: 1, // 0 hidden, 1 transparent, 2 thicker
+      overlapAlertEnabled: true,
       manualType: 'roll',
       selectedId: null,
       nextId: 1,
@@ -475,14 +477,30 @@
       const da = getItemDims(a);
       const db = getItemDims(b);
       const tol = 0.01; // toleransi 1cm untuk elak sentuhan rapat dianggap bertindih
+      const oz = Math.abs(a.z - b.z) < (da.effL + db.effL) / 2 - tol;
+      if (!oz) return false;
+
+      const rotA = Math.abs(Math.round((a.rotY || 0) / (Math.PI / 2))) % 2 === 1;
+      const rotB = Math.abs(Math.round((b.rotY || 0) / (Math.PI / 2))) % 2 === 1;
+
+      // Kiraan sentuhan bulatan sebenar untuk dua roll yang selari pada paksi Z
+      if (a.type === 'roll' && b.type === 'roll' && !rotA && !rotB) {
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = (a.dia + b.dia) / 2 - tol;
+        return dist < minDist;
+      }
+
+      // Kotak atau roll melintang guna semakan kotak sempadan (bounding box)
       const ox = Math.abs(a.x - b.x) < (da.effW + db.effW) / 2 - tol;
       const oy = Math.abs(a.y - b.y) < (da.effH + db.effH) / 2 - tol;
-      const oz = Math.abs(a.z - b.z) < (da.effL + db.effL) / 2 - tol;
-      return ox && oy && oz;
+      return ox && oy;
     }
 
     function getOverlapIds() {
       const ids = new Set();
+      if (!state.overlapAlertEnabled) return ids;
       for (let i = 0; i < state.items.length; i++) {
         for (let j = i + 1; j < state.items.length; j++) {
           if (isItemOverlapping(state.items[i], state.items[j])) {
@@ -773,6 +791,16 @@
         buildContainer();
         renderItems();
       });
+    });
+
+    document.getElementById('btnToggleOverlap').addEventListener('click', () => {
+      state.overlapAlertEnabled = !state.overlapAlertEnabled;
+      const btn = document.getElementById('btnToggleOverlap');
+      btn.textContent = state.overlapAlertEnabled ? 'Alert Tindih: ON' : 'Alert Tindih: OFF';
+      btn.className = state.overlapAlertEnabled
+        ? 'px-2.5 py-1 rounded-md bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold transition'
+        : 'px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs font-semibold transition';
+      renderItems();
     });
 
     document.getElementById('btnToggleWalls').addEventListener('click', () => {
