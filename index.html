@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual V5.5) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V5.6) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -165,8 +165,42 @@
     <!-- CENTER VIEWPORT (3D + 2D FRONT CROSS-SECTION) -->
     <main class="flex-1 relative min-w-0 bg-slate-950 flex">
       <!-- 3D VIEW -->
-      <div class="flex-1 relative min-w-0 h-full">
+      <div class="flex-1 relative min-w-0 h-full overflow-hidden">
         <div id="viewport" class="absolute inset-0"></div>
+
+        <!-- Top Overlay Row (Camera Bar + KPIs inside 3D pane) -->
+        <div class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+          <!-- Top Camera Bar -->
+          <div class="pointer-events-auto flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700 rounded-lg p-1 text-xs shrink-0">
+            <button data-cam="iso" class="cam-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Isometrik</button>
+            <button data-cam="side" class="cam-btn px-2 py-1 rounded hover:bg-slate-800 text-slate-300">Sisi</button>
+            <button data-cam="top" class="cam-btn px-2 py-1 rounded hover:bg-slate-800 text-slate-300">Atas</button>
+            <button data-cam="door" class="cam-btn px-2 py-1 rounded hover:bg-slate-800 text-slate-300">Pintu</button>
+            <div class="w-px h-4 bg-slate-700 mx-0.5"></div>
+            <button id="btnResetCam" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-semibold">Reset (R)</button>
+          </div>
+
+          <!-- KPI Overlay -->
+          <div id="kpiOverlay" class="pointer-events-auto flex items-center gap-1.5 text-xs shrink-0">
+            <div class="bg-slate-900/90 backdrop-blur border border-slate-700 rounded-lg px-2.5 py-1">
+              <div class="text-[9px] text-slate-400">Item Masuk</div>
+              <div id="kpiCount" class="font-bold font-mono text-sky-400">0</div>
+            </div>
+            <div class="bg-slate-900/90 backdrop-blur border border-slate-700 rounded-lg px-2.5 py-1">
+              <div class="text-[9px] text-slate-400">Jumlah Berat (GW)</div>
+              <div id="kpiWeight" class="font-bold font-mono text-emerald-400">0 kg</div>
+            </div>
+            <div id="kpiAlertBox" class="hidden bg-red-600/20 backdrop-blur border border-red-500/60 rounded-lg px-2.5 py-1">
+              <div class="text-[9px] text-red-300">Amaran Had</div>
+              <div id="kpiAlerts" class="font-bold font-mono text-red-400">0 item</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Hint -->
+        <div class="absolute bottom-3 left-3 text-[11px] bg-slate-900/85 border border-slate-800 rounded-md px-2.5 py-1 text-slate-400">
+          Putar: Seret Kiri · Pan: Seret Kanan · Zoom: Scroll · <span class="text-emerald-400 font-medium">Mod Susunan Manual (Seret Mouse)</span>
+        </div>
       </div>
 
       <!-- 2D FRONT / CROSS-SECTION VIEW (LIVE SYNC) -->
@@ -194,37 +228,6 @@
           <span>Had Forklif: <strong id="lbl2DForklift" class="text-red-400 font-mono">2.45m</strong></span>
           <span id="lbl2DHint" class="text-emerald-400">Live Sync 3D</span>
         </div>
-      </div>
-
-      <!-- Top Camera Bar -->
-      <div class="absolute top-3 left-3 flex items-center gap-1.5 bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg p-1 text-xs">
-        <button data-cam="iso" class="cam-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Isometrik</button>
-        <button data-cam="side" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Sisi</button>
-        <button data-cam="top" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Atas</button>
-        <button data-cam="door" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Pintu</button>
-        <div class="w-px h-4 bg-slate-700 mx-0.5"></div>
-        <button id="btnResetCam" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-semibold">Reset (R)</button>
-      </div>
-
-      <!-- KPI Overlay -->
-      <div id="kpiOverlay" class="absolute top-3 right-[21rem] flex items-center gap-2 text-xs transition-all">
-        <div class="bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg px-3 py-1.5">
-          <div class="text-[10px] text-slate-400">Item Masuk</div>
-          <div id="kpiCount" class="font-bold font-mono text-sky-400">0</div>
-        </div>
-        <div class="bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg px-3 py-1.5">
-          <div class="text-[10px] text-slate-400">Jumlah Berat (GW)</div>
-          <div id="kpiWeight" class="font-bold font-mono text-emerald-400">0 kg</div>
-        </div>
-        <div id="kpiAlertBox" class="hidden bg-red-600/20 backdrop-blur border border-red-500/60 rounded-lg px-3 py-1.5">
-          <div class="text-[10px] text-red-300">Amaran Had</div>
-          <div id="kpiAlerts" class="font-bold font-mono text-red-400">0 item</div>
-        </div>
-      </div>
-
-      <!-- Bottom Hint -->
-      <div class="absolute bottom-3 left-3 text-[11px] bg-slate-900/80 border border-slate-800 rounded-md px-2.5 py-1 text-slate-400">
-        Putar: Seret Kiri · Pan: Seret Kanan · Zoom: Scroll · <span class="text-emerald-400 font-medium">Mod Susunan Manual (Seret Mouse)</span>
       </div>
     </main>
 
@@ -1177,8 +1180,6 @@
       btn.className = show2D
         ? 'px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition'
         : 'px-2.5 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold transition';
-      document.getElementById('kpiOverlay').classList.toggle('right-[21rem]', show2D);
-      document.getElementById('kpiOverlay').classList.toggle('right-3', !show2D);
       // Resize 3D renderer
       setTimeout(() => {
         camera.aspect = viewport.clientWidth / viewport.clientHeight;
