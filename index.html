@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual V5.3) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V5.4) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -130,9 +130,19 @@
               </div>
             </div>
 
-            <div>
-              <label class="text-[10px] text-slate-400">Warna</label>
-              <input id="manColor" type="color" value="#38bdf8" class="w-full h-8 mt-0.5 rounded bg-slate-900 border border-slate-700 cursor-pointer" />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400">Zon / Fold Masuk</label>
+                <select id="manZone" class="w-full h-8 mt-0.5 px-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]">
+                  <option value="back" selected>Belakang (Fold 1)</option>
+                  <option value="mid">Tengah (Fold 2)</option>
+                  <option value="door">Pintu (Fold 3)</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">Warna</label>
+                <input id="manColor" type="color" value="#38bdf8" class="w-full h-8 mt-0.5 rounded bg-slate-900 border border-slate-700 cursor-pointer" />
+              </div>
             </div>
           </div>
 
@@ -165,12 +175,20 @@
 
       <!-- 2D FRONT / CROSS-SECTION VIEW (LIVE SYNC) -->
       <div id="panel2D" class="w-80 shrink-0 h-full border-l border-slate-800 bg-slate-950/95 flex flex-col">
-        <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
-          <div>
-            <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Keratan 2D Hadapan (X-Y)</div>
-            <div class="text-[9px] text-slate-400">Seret item / garisan merah untuk ubah 3D</div>
+        <div class="px-3 py-2 border-b border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Keratan 2D Hadapan (X-Y)</div>
+              <div class="text-[9px] text-slate-400">Seret item / garisan merah untuk ubah 3D</div>
+            </div>
+            <span id="badge2DDim" class="text-[10px] font-mono text-slate-300">2.35 × 2.69m</span>
           </div>
-          <span id="badge2DDim" class="text-[10px] font-mono text-slate-300">2.35 × 2.69m</span>
+          <div class="grid grid-cols-4 gap-1 text-[10px] font-semibold">
+            <button data-zone="back" class="zone-btn py-1 rounded bg-sky-600 text-white transition">F1 Blkg</button>
+            <button data-zone="mid" class="zone-btn py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition">F2 Tgh</button>
+            <button data-zone="door" class="zone-btn py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition">F3 Pintu</button>
+            <button data-zone="all" class="zone-btn py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition">Semua</button>
+          </div>
         </div>
         <div class="flex-1 relative flex items-center justify-center p-2 overflow-hidden">
           <canvas id="canvas2D" class="w-full h-full cursor-crosshair"></canvas>
@@ -298,6 +316,7 @@
       forkliftHeight: 2.45,
       wallMode: 1, // 0 hidden, 1 transparent, 2 thicker
       overlapAlertEnabled: true,
+      activeZone: 'back', // 'all' | 'back' | 'mid' | 'door'
       manualType: 'roll',
       selectedId: null,
       nextId: 1,
@@ -377,6 +396,33 @@
 
     function getCont() { return CONTAINERS[state.ctype]; }
 
+    function getZoneOfZ(z) {
+      const L = getCont().L;
+      const rel = z + L / 2;
+      if (rel <= L / 3 + 0.02) return 'back';
+      if (rel <= (2 * L) / 3 + 0.02) return 'mid';
+      return 'door';
+    }
+
+    function getZoneLabel(zKey) {
+      if (zKey === 'back') return 'F1 Belakang';
+      if (zKey === 'mid') return 'F2 Tengah';
+      if (zKey === 'door') return 'F3 Pintu';
+      return 'Semua Zon';
+    }
+
+    function getZoneItems() {
+      if (state.activeZone === 'all') return state.items;
+      return state.items.filter(it => getZoneOfZ(it.z) === state.activeZone);
+    }
+
+    function getInsertZForZone(zone, itemLen) {
+      const L = getCont().L;
+      if (zone === 'back') return Math.min(L / 2 - itemLen / 2, -L / 2 + itemLen / 2 + 0.02);
+      if (zone === 'mid') return 0;
+      return Math.max(-L / 2 + itemLen / 2, L / 2 - itemLen / 2 - 0.02);
+    }
+
     function buildContainer() {
       while (containerGroup.children.length) containerGroup.remove(containerGroup.children[0]);
       const { L, W, H } = getCont();
@@ -424,6 +470,18 @@
       );
       doorLine.position.set(0, H / 2, L / 2);
       containerGroup.add(doorLine);
+
+      // 3-Fold zone divider lines on floor
+      const z1 = -L / 2 + L / 3;
+      const z2 = -L / 2 + (2 * L) / 3;
+      [z1, z2].forEach(zv => {
+        const pts = [new THREE.Vector3(-W / 2, 0.015, zv), new THREE.Vector3(W / 2, 0.015, zv)];
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 })
+        );
+        containerGroup.add(line);
+      });
 
       // Forklift blade height laser plane
       const planeMat = new THREE.MeshBasicMaterial({
@@ -865,6 +923,8 @@
       const color = document.getElementById('manColor').value;
 
       const cont = getCont();
+      const targetZone = document.getElementById('manZone').value || 'back';
+      const targetZ = getInsertZForZone(targetZone, L);
       for (let i = 0; i < qty; i++) {
         const effH = state.manualType === 'roll' ? dia : H;
         const item = {
@@ -879,13 +939,18 @@
           color,
           x: 0,
           y: effH / 2,
-          z: Math.min(cont.L / 2 - L / 2 - 0.1, 0 + i * 0.15),
+          z: targetZ,
           rotY: 0
         };
         state.items.push(item);
         state.selectedId = item.id;
       }
-      renderItems();
+      // Switch 2D panel to the inserted zone so user immediately sees it
+      if (state.activeZone !== 'all' && state.activeZone !== targetZone) {
+        setActiveZone(targetZone);
+      } else {
+        renderItems();
+      }
     });
 
     // Inspector inputs
@@ -1005,6 +1070,21 @@
     });
 
 
+    function setActiveZone(zKey) {
+      state.activeZone = zKey;
+      document.querySelectorAll('.zone-btn').forEach(b => {
+        const active = b.dataset.zone === zKey;
+        b.className = active
+          ? 'zone-btn py-1 rounded bg-sky-600 text-white transition'
+          : 'zone-btn py-1 rounded bg-slate-800 text-slate-300 hover:text-white transition';
+      });
+      renderItems();
+    }
+
+    document.querySelectorAll('.zone-btn').forEach(b => {
+      b.addEventListener('click', () => setActiveZone(b.dataset.zone));
+    });
+
     // ================= 2D FRONT VIEW (LIVE SYNC WITH 3D) =================
     const panel2D = document.getElementById('panel2D');
     const canvas2D = document.getElementById('canvas2D');
@@ -1110,7 +1190,8 @@
       ctx2D.restore();
 
       // Draw items (sorted so selected is on top)
-      const sorted = [...state.items].sort((a, b) => (a.id === state.selectedId ? 1 : b.id === state.selectedId ? -1 : a.z - b.z));
+      const zoneItems = getZoneItems();
+      const sorted = [...zoneItems].sort((a, b) => (a.id === state.selectedId ? 1 : b.id === state.selectedId ? -1 : a.z - b.z));
       const overlapIds = getOverlapIds();
 
       for (const it of sorted) {
@@ -1177,11 +1258,11 @@
       ctx2D.fillText(`${state.forkliftHeight.toFixed(2)}m`, ox - 7, fy + 3);
       ctx2D.restore();
 
-      // Floor label
+      // Floor + Zone label
       ctx2D.fillStyle = '#64748b';
       ctx2D.font = '10px ui-sans-serif, sans-serif';
       ctx2D.textAlign = 'center';
-      ctx2D.fillText('Lantai Kontena (0.00m)', ox + drawW / 2, oy + drawH + 15);
+      ctx2D.fillText(`Lantai · ${getZoneLabel(state.activeZone)} (${zoneItems.length} item)`, ox + drawW / 2, oy + drawH + 15);
     }
 
     function get2DPointer(e) {
@@ -1209,10 +1290,11 @@
       }
 
       const pt = from2D(px, py);
-      // Hit test items from top to bottom
+      // Hit test items in current 2D zone from top to bottom
       let hit = null;
-      for (let i = state.items.length - 1; i >= 0; i--) {
-        const it = state.items[i];
+      const zList = getZoneItems();
+      for (let i = zList.length - 1; i >= 0; i--) {
+        const it = zList[i];
         const { effW, effH } = getItemDims(it);
         if (Math.abs(pt.x - it.x) <= effW / 2 && Math.abs(pt.y - it.y) <= effH / 2) {
           hit = it;
