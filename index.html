@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Container Loading Capacity 3D (Manual) — by myfarline</title>
+  <title>Container Loading Capacity 3D (Manual V3) — by myfarline</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
@@ -165,6 +165,8 @@
         <button data-cam="side" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Sisi</button>
         <button data-cam="top" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Atas</button>
         <button data-cam="door" class="cam-btn px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300">Pintu</button>
+        <div class="w-px h-4 bg-slate-700 mx-0.5"></div>
+        <button id="btnResetCam" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-semibold">Reset (R)</button>
       </div>
 
       <!-- KPI Overlay -->
@@ -280,6 +282,27 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03; // Elak tembus bawah lantai
+    controls.minPolarAngle = 0.08;
+    controls.screenSpacePanning = false;
+
+    function updateCameraLimits() {
+      const { L, W, H } = getCont();
+      controls.minDistance = Math.max(2.2, W * 1.1);
+      controls.maxDistance = Math.max(14, L * 2.1);
+      clampTarget();
+    }
+
+    function clampTarget() {
+      const { L, W, H } = getCont();
+      const padX = W * 0.8 + 1.5;
+      const padZ = L * 0.65 + 1.5;
+      controls.target.x = Math.max(-padX, Math.min(padX, controls.target.x));
+      controls.target.z = Math.max(-padZ, Math.min(padZ, controls.target.z));
+      controls.target.y = Math.max(0, Math.min(H * 1.4, controls.target.y));
+    }
+
+    controls.addEventListener('change', clampTarget);
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.65));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
@@ -375,6 +398,7 @@
       document.getElementById('forkliftVal').textContent = state.forkliftHeight.toFixed(2) + ' m';
       document.getElementById('forkliftMaxLbl').textContent = H.toFixed(2) + ' m';
       document.getElementById('containerDimBadge').textContent = `${L.toFixed(2)} × ${W.toFixed(2)} × ${H.toFixed(2)}m`;
+      updateCameraLimits();
     }
 
     function setCameraView(view) {
@@ -585,8 +609,9 @@
           const { effH } = getItemDims(draggingItem);
           draggingItem.y = Math.max(effH / 2, intersect.y + dragOffset.y);
         } else {
-          draggingItem.x = intersect.x + dragOffset.x;
-          draggingItem.z = intersect.z + dragOffset.z;
+          const _c = getCont();
+          draggingItem.x = Math.max(-_c.W - 2, Math.min(_c.W + 2, intersect.x + dragOffset.x));
+          draggingItem.z = Math.max(-_c.L, Math.min(_c.L, intersect.z + dragOffset.z));
         }
         const mesh = meshMap.get(draggingItem.id);
         if (mesh) mesh.position.set(draggingItem.x, draggingItem.y, draggingItem.z);
@@ -659,6 +684,7 @@
     });
 
     document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => setCameraView(b.dataset.cam)));
+    document.getElementById('btnResetCam').addEventListener('click', () => setCameraView('iso'));
 
     // Manual type toggle
     document.getElementById('btnTypeRoll').addEventListener('click', () => {
